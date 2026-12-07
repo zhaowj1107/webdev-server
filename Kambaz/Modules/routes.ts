@@ -1,36 +1,32 @@
 import type { Express, Request, Response } from "express";
-import ModulesDao from "./dao.ts";
-import type { Database } from "../Database/index.ts";
+import * as dao from "./dao.ts";
 
-export default function ModuleRoutes(app: Express, db: Database) {
-  const dao = ModulesDao(db);
+export default function ModuleRoutes(app: Express) {
+  app.get("/api/courses/:courseId/modules", async (req: Request, res: Response) => {
+    res.json(await dao.findModulesForCourse(String(req.params.courseId)));
+  });
 
-  const findModulesForCourse = (req: Request, res: Response) => {
-    res.json(dao.findModulesForCourse(String(req.params.courseId)));
-  };
+  app.post("/api/courses/:courseId/modules", async (req: Request, res: Response) => {
+    const module = { ...(req.body ?? {}), course: String(req.params.courseId) };
+    if (!module.name) {
+      res.status(400).json({ message: "name is required" });
+      return;
+    }
+    res.json(await dao.createModule(module));
+  });
 
-  const createModuleForCourse = (req: Request, res: Response) => {
-    const module = { ...req.body, course: String(req.params.courseId) };
-    res.json(dao.createModule(module));
-  };
+  app.delete("/api/modules/:moduleId", async (req: Request, res: Response) => {
+    res.json(await dao.deleteModule(String(req.params.moduleId)));
+  });
 
-  const deleteModule = (req: Request, res: Response) => {
-    dao.deleteModule(String(req.params.moduleId));
-    res.sendStatus(200);
-  };
-
-  const updateModule = (req: Request, res: Response) => {
-    const { editing, ...updates } = req.body;
-    const module = dao.updateModule(String(req.params.moduleId), updates);
+  app.put("/api/modules/:moduleId", async (req: Request, res: Response) => {
+    const moduleId = String(req.params.moduleId);
+    await dao.updateModule(moduleId, req.body ?? {});
+    const module = await dao.findModuleById(moduleId);
     if (!module) {
       res.sendStatus(404);
       return;
     }
     res.json(module);
-  };
-
-  app.get("/api/courses/:courseId/modules", findModulesForCourse);
-  app.post("/api/courses/:courseId/modules", createModuleForCourse);
-  app.delete("/api/modules/:moduleId", deleteModule);
-  app.put("/api/modules/:moduleId", updateModule);
+  });
 }

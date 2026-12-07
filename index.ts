@@ -2,19 +2,34 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import session from "express-session";
+import mongoose from "mongoose";
 import Hello from "./Hello.ts";
 import Lab5 from "./Lab5/index.ts";
-import db from "./Kambaz/Database/index.ts";
+import Lab6 from "./Lab6/index.ts";
 import UserRoutes from "./Kambaz/Users/routes.ts";
 import CourseRoutes from "./Kambaz/Courses/routes.ts";
 import ModuleRoutes from "./Kambaz/Modules/routes.ts";
 import AssignmentRoutes from "./Kambaz/Assignments/routes.ts";
 import EnrollmentRoutes from "./Kambaz/Enrollments/routes.ts";
+import { seedIfEmpty } from "./Kambaz/Database/seed.ts";
+
+// §6.2.2: the connection string comes from the environment (Atlas on Render)
+const CONNECTION_STRING =
+  process.env.DATABASE_CONNECTION_STRING || "mongodb://127.0.0.1:27017/kambaz";
+mongoose
+  .connect(CONNECTION_STRING)
+  .then(async () => {
+    console.log(`MongoDB connected: database "${mongoose.connection.name}"`);
+    await seedIfEmpty();
+  })
+  .catch((error) => {
+    console.error("MongoDB connection failed:", error.message);
+  });
 
 const app = express();
 
 // CLIENT_URL may list several origins separated by commas. Vercel preview
-// deployments of webdev-client (e.g. webdev-client-git-a5-...) are allowed too.
+// deployments of webdev-client (e.g. webdev-client-git-ch6-...) are allowed too.
 const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:3000")
   .split(",")
   .map((origin) => origin.trim().replace(/\/$/, ""));
@@ -22,15 +37,12 @@ app.use(
   cors({
     credentials: true,
     origin: (origin, callback) => {
-      if (
+      callback(
+        null,
         !origin ||
-        allowedOrigins.includes(origin) ||
-        /^https:\/\/webdev-client[a-z0-9-]*\.vercel\.app$/.test(origin)
-      ) {
-        callback(null, true);
-      } else {
-        callback(null, false);
-      }
+          allowedOrigins.includes(origin) ||
+          /^https:\/\/webdev-client[a-z0-9-]*\.vercel\.app$/.test(origin),
+      );
     },
   }),
 );
@@ -53,11 +65,12 @@ app.use(express.json());
 
 Hello(app);
 Lab5(app);
-UserRoutes(app, db);
-CourseRoutes(app, db);
-ModuleRoutes(app, db);
-AssignmentRoutes(app, db);
-EnrollmentRoutes(app, db);
+Lab6(app);
+UserRoutes(app);
+CourseRoutes(app);
+ModuleRoutes(app);
+AssignmentRoutes(app);
+EnrollmentRoutes(app);
 
 const port = process.env.PORT || 4000;
 app.listen(port, () => {

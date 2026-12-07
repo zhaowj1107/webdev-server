@@ -1,30 +1,19 @@
 import { v4 as uuidv4 } from "uuid";
-import type { Database } from "../Database/index.ts";
+import model from "./model.ts";
 
-export default function AssignmentsDao(db: Database) {
-  const findAssignmentsForCourse = (courseId: string) =>
-    db.assignments.filter((assignment) => assignment.course === courseId);
-  const findAssignmentById = (assignmentId: string) =>
-    db.assignments.find((assignment) => assignment._id === assignmentId);
-  const createAssignment = (assignment: any) => {
-    const newAssignment = { ...assignment, _id: uuidv4() };
-    db.assignments = [...db.assignments, newAssignment];
-    return newAssignment;
-  };
-  const updateAssignment = (assignmentId: string, updates: any) => {
-    const assignment = findAssignmentById(assignmentId);
-    if (!assignment) return undefined;
-    Object.assign(assignment, updates, { _id: assignmentId });
-    return assignment;
-  };
-  const deleteAssignment = (assignmentId: string) => {
-    db.assignments = db.assignments.filter((a) => a._id !== assignmentId);
-  };
-  return {
-    findAssignmentsForCourse,
-    findAssignmentById,
-    createAssignment,
-    updateAssignment,
-    deleteAssignment,
-  };
-}
+export const findAssignmentsForCourse = (courseId: string) =>
+  model.find({ course: courseId });
+export const findAssignmentById = (assignmentId: string) =>
+  model.findById(assignmentId);
+export const createAssignment = (assignment: any) => {
+  const { _id, ...rest } = assignment;
+  return model.create({ ...rest, _id: uuidv4() });
+};
+export const updateAssignment = (assignmentId: string, updates: any) => {
+  const { _id, ...rest } = updates;
+  return model.updateOne({ _id: assignmentId }, { $set: rest });
+};
+export const deleteAssignment = (assignmentId: string) =>
+  model.deleteOne({ _id: assignmentId });
+export const deleteAssignmentsForCourse = (courseId: string) =>
+  model.deleteMany({ course: courseId });

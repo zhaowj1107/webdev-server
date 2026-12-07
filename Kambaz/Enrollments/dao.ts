@@ -1,22 +1,36 @@
-import { v4 as uuidv4 } from "uuid";
-import type { Database } from "../Database/index.ts";
+import model from "./model.ts";
+import "../Courses/model.ts";
+import "../Users/model.ts";
 
-export default function EnrollmentsDao(db: Database) {
-  const isEnrolled = (userId: string, courseId: string) =>
-    db.enrollments.some((e) => e.user === userId && e.course === courseId);
-  const enrollUserInCourse = (userId: string, courseId: string) => {
-    if (isEnrolled(userId, courseId)) return;
-    db.enrollments = [
-      ...db.enrollments,
-      { _id: uuidv4(), user: userId, course: courseId },
-    ];
-  };
-  const unenrollUserFromCourse = (userId: string, courseId: string) => {
-    db.enrollments = db.enrollments.filter(
-      (e) => !(e.user === userId && e.course === courseId),
-    );
-  };
-  const findUsersForCourse = (courseId: string) =>
-    db.users.filter((user) => isEnrolled(user._id, courseId));
-  return { enrollUserInCourse, unenrollUserFromCourse, findUsersForCourse };
-}
+export const findCoursesForUser = async (userId: string) => {
+  const enrollments = await model.find({ user: userId }).populate("course");
+  return enrollments.map((e: any) => e.course).filter(Boolean);
+};
+
+export const findUsersForCourse = async (courseId: string) => {
+  const enrollments = await model.find({ course: courseId }).populate("user");
+  return enrollments.map((e: any) => e.user).filter(Boolean);
+};
+
+// Idempotent: enrolling twice keeps one document
+export const enrollUserInCourse = (userId: string, courseId: string) =>
+  model.updateOne(
+    { user: userId, course: courseId },
+    {
+      $setOnInsert: {
+        _id: `${userId}-${courseId}`,
+        enrollmentDate: new Date(),
+        status: "ENROLLED",
+      },
+    },
+    { upsert: true },
+  );
+
+export const unenrollUserFromCourse = (userId: string, courseId: string) =>
+  model.deleteMany({ user: userId, course: courseId });
+
+export const unenrollAllUsersFromCourse = (courseId: string) =>
+  model.deleteMany({ course: courseId });
+
+export const unenrollUserFromAllCourses = (userId: string) =>
+  model.deleteMany({ user: userId });

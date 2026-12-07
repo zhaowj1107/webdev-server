@@ -1,8 +1,8 @@
-# webdev-server — Kambaz Node.js HTTP server (A5)
+# webdev-server — Kambaz Node.js HTTP server (A5 – A6)
 
 Weijian Zhao
 
-Express 5 + TypeScript (run directly with `tsx`) for CS5610 Chapter 5. Data lives in memory (seeded from `Kambaz/Database/*.json`) and resets when the server restarts.
+Express 5 + TypeScript (run directly with `tsx`) for CS5610. Branch `a5` keeps data in memory (Chapter 5). Branch `ch6` stores Kambaz data in MongoDB with Mongoose (Chapter 6); Lab 5 routes stay in memory.
 
 Client: https://github.com/zhaowj1107/webdev-client
 
@@ -13,6 +13,8 @@ npm install
 cp .env.example .env   # then edit SESSION_SECRET
 npm run dev            # nodemon + tsx, http://localhost:4000
 npm start              # tsx index.ts (what Render runs)
+npm run seed           # import Kambaz/Database/*.json into empty collections
+npm run seed -- --reset   # wipe and re-import
 ```
 
 ## Environment variables
@@ -23,6 +25,7 @@ npm start              # tsx index.ts (what Render runs)
 | `CLIENT_URL` | `http://localhost:3000` | Vercel origin, no trailing slash (comma-separate several). `https://webdev-client*.vercel.app` previews are also allowed. |
 | `SERVER_URL` | `localhost:4000` | Render hostname |
 | `SESSION_SECRET` | any phrase | a long private value |
+| `DATABASE_CONNECTION_STRING` | `mongodb://127.0.0.1:27017/kambaz` | Atlas URI ending in `/kambaz` (keep it private) |
 | `PORT` | 4000 (default) | set by Render |
 
 ## Routes
@@ -45,18 +48,30 @@ npm start              # tsx index.ts (what Render runs)
 | POST | `/lab5/todos` | new todo |
 | PUT / DELETE | `/lab5/todos/:id` | 200, or 404 `{ message }` |
 
+### Lab 6 (MongoDB)
+
+| Method | URL | Response |
+| --- | --- | --- |
+| GET | `/lab6/status` | `{ mongo, connected, state, database, DATABASE_CONNECTION_STRING: "set" \| "not set", note? }` |
+| GET | `/lab6/todos`, `/lab6/todos?completed=true`, `/lab6/todos/:id` | todos from the `todos` collection |
+| POST | `/lab6/todos` | created todo |
+| PUT / DELETE | `/lab6/todos/:id` | updated todo / delete result (404 if missing) |
+
 ### Kambaz
 
 | Method | URL | Notes |
 | --- | --- | --- |
 | POST | `/api/users/signin`, `/signup`, `/signout` | session based (`connect.sid` cookie) |
 | GET | `/api/users/profile` | 401 when signed out |
-| GET | `/api/users`, `/api/users/:userId` | |
+| GET | `/api/users` (`?role=STUDENT`, `?name=part`), `/api/users/:userId` | passwords are never returned |
+| POST | `/api/users` | create a user (Users screen) |
+| DELETE | `/api/users/:userId` | also removes the user's enrollments |
 | PUT | `/api/users/:userId` | refreshes the session user |
 | GET | `/api/courses`, `/api/courses/:courseId` | |
 | GET | `/api/users/:userId/courses` | `current` = session user |
 | POST | `/api/users/current/courses` | create + enroll the session user |
-| PUT / DELETE | `/api/courses/:courseId` | delete also removes enrollments |
+| POST | `/api/courses` | create (enrolls the session user when signed in) |
+| PUT / DELETE | `/api/courses/:courseId` | delete also removes its enrollments, modules, and assignments |
 | POST / DELETE | `/api/users/:userId/courses/:courseId` | enroll / unenroll |
 | GET | `/api/courses/:courseId/users` | people enrolled |
 | GET / POST | `/api/courses/:courseId/modules` | |
@@ -67,3 +82,11 @@ npm start              # tsx index.ts (what Render runs)
 ## Deploying to Render
 
 New Web Service from this repo → Build `npm install`, Start `npm start`, Free instance. Set the Render variables above. `tsx` is in `dependencies` on purpose because Render skips devDependencies.
+
+## Data model (ch6)
+
+Collections `courses`, `modules` (with embedded `lessons`, `course` foreign key), `assignments` (`course` foreign key), `users`, `enrollments` (`user` + `course`, `_id` = `userId-courseId`), and `todos` (Lab 6). Every `_id` is a string; new documents get a UUID. When the server connects it fills any **empty** collection from `Kambaz/Database/*.json`, so a fresh Atlas cluster works without a manual import. The duplicate `nick_fury` from the course data was renamed: `nick_fury` is the ADMIN, `nick_fury_faculty` the faculty member.
+
+## Deploying ch6 to Render
+
+Create a **new** Web Service (keep the A5 one) from branch `ch6`, same build/start commands, and add `DATABASE_CONNECTION_STRING` (Atlas) next to the A5 variables. Atlas Network Access must allow `0.0.0.0/0`.

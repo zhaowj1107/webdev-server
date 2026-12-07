@@ -1,29 +1,31 @@
 import type { Express, Request, Response } from "express";
-import UsersDao from "./dao.ts";
-import type { Database } from "../Database/index.ts";
+import * as dao from "./dao.ts";
+import * as enrollmentsDao from "../Enrollments/dao.ts";
 
-export default function UserRoutes(app: Express, db: Database) {
-  const dao = UsersDao(db);
-
-  const signin = (req: Request, res: Response) => {
-    const { username, password } = req.body;
-    const currentUser = dao.findUserByCredentials(username, password);
-    if (currentUser) {
-      req.session["currentUser"] = currentUser;
-      res.json(currentUser);
-    } else {
+export default function UserRoutes(app: Express) {
+  const signin = async (req: Request, res: Response) => {
+    const { username, password } = req.body ?? {};
+    const currentUser = await dao.findUserByCredentials(username, password);
+    if (!currentUser) {
       res.status(401).json({ message: "Unable to login. Try again later." });
+      return;
     }
+    req.session["currentUser"] = currentUser.toJSON();
+    res.json(currentUser);
   };
 
-  const signup = (req: Request, res: Response) => {
-    const user = dao.findUserByUsername(req.body.username);
-    if (user) {
+  const signup = async (req: Request, res: Response) => {
+    const { username, password } = req.body ?? {};
+    if (!username || !password) {
+      res.status(400).json({ message: "Username and password are required" });
+      return;
+    }
+    if (await dao.findUserByUsername(username)) {
       res.status(400).json({ message: "Username already in use" });
       return;
     }
-    const currentUser = dao.createUser({ role: "STUDENT", ...req.body });
-    req.session["currentUser"] = currentUser;
+    const currentUser = await dao.createUser({ role: "STUDENT", ...req.body });
+    req.session["currentUser"] = currentUser.toJSON();
     res.json(currentUser);
   };
 
@@ -37,27 +39,18 @@ export default function UserRoutes(app: Express, db: Database) {
   };
 
   const signout = (req: Request, res: Response) => {
-    req.session.destroy(() => {
-      res.sendStatus(200);
-    });
+    req.session.destroy(() => res.sendStatus(200));
   };
 
-  const updateUser = (req: Request, res: Response) => {
-    const userId = String(req.params.userId);
-    const updated = dao.updateUser(userId, req.body);
-    const currentUser = req.session["currentUser"];
-    if (currentUser && currentUser._id === userId) {
-      req.session["currentUser"] = updated;
-    }
-    res.json(updated);
+  // GET /api/users, /api/users?role=STUDENT, /api/users?name=ma
+  const findUsers = async (req: Request, res: Response) => {
+    const role = typeof req.query.role === "string" ? req.query.role : undefined;
+    const name = typeof req.query.name === "string" ? req.query.name : undefined;
+    res.json(await dao.findUsers({ role, name }));
   };
 
-  const findAllUsers = (req: Request, res: Response) => {
-    res.json(dao.findAllUsers());
-  };
-
-  const findUserById = (req: Request, res: Response) => {
-    const user = dao.findUserById(String(req.params.userId));
+  const findUserById = async (req: Request, res: Response) => {
+    const user = await dao.findUserById(String(req.params.userId));
     if (!user) {
       res.sendStatus(404);
       return;
@@ -65,11 +58,48 @@ export default function UserRoutes(app: Express, db: Database) {
     res.json(user);
   };
 
+  const createUser = async (req: Request, res: Response) => {
+    const { username } = req.body ?? {};
+    if (!username || !req.body.password) {
+      res.status(400).json({ message: "Username and password are required" });
+      return;
+    }
+    if (await dao.findUserByUsername(username)) {
+      res.status(400).json({ message: "Username already in use" });
+      return;
+    }
+    res.json(await dao.createUser(req.body));
+  };
+
+  const updateUser = async (req: Request, res: Response) => {
+    const userId = String(req.params.userId);
+    await dao.updateUser(userId, req.body ?? {});
+    const updated = await dao.findUserById(userId);
+    if (!updated) {
+      res.sendStatus(404);
+      return;
+    }
+    const currentUser = req.session["currentUser"];
+    if (currentUser && currentUser._id === userId) {
+      req.session["currentUser"] = updated.toJSON();
+    }
+    res.json(updated);
+  };
+
+  const deleteUser = async (req: Request, res: Response) => {
+    const userId = String(req.params.userId);
+    await enrollmentsDao.unenrollUserFromAllCourses(userId);
+    const status = await dao.deleteUser(userId);
+    res.json(status);
+  };
+
   app.post("/api/users/signin", signin);
   app.post("/api/users/signup", signup);
   app.post("/api/users/signout", signout);
   app.get("/api/users/profile", profile);
-  app.get("/api/users", findAllUsers);
+  app.get("/api/users", findUsers);
+  app.post("/api/users", createUser);
   app.get("/api/users/:userId", findUserById);
   app.put("/api/users/:userId", updateUser);
+  app.delete("/api/users/:userId", deleteUser);
 }

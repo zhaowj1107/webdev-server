@@ -1,10 +1,7 @@
 import type { Express, Request, Response } from "express";
-import EnrollmentsDao from "./dao.ts";
-import type { Database } from "../Database/index.ts";
+import * as dao from "./dao.ts";
 
-export default function EnrollmentRoutes(app: Express, db: Database) {
-  const dao = EnrollmentsDao(db);
-
+export default function EnrollmentRoutes(app: Express) {
   // "current" means the signed-in user from the session
   const resolveUserId = (req: Request, res: Response) => {
     const userId = String(req.params.userId);
@@ -17,22 +14,22 @@ export default function EnrollmentRoutes(app: Express, db: Database) {
     return currentUser._id as string;
   };
 
-  app.post("/api/users/:userId/courses/:courseId", (req, res) => {
+  // POST /api/users/:userId/courses/:courseId (enroll)
+  app.post("/api/users/:userId/courses/:courseId", async (req, res) => {
     const userId = resolveUserId(req, res);
     if (!userId) return;
-    dao.enrollUserInCourse(userId, String(req.params.courseId));
-    res.sendStatus(200);
+    res.json(await dao.enrollUserInCourse(userId, String(req.params.courseId)));
   });
 
-  app.delete("/api/users/:userId/courses/:courseId", (req, res) => {
+  // DELETE /api/users/:userId/courses/:courseId (unenroll)
+  app.delete("/api/users/:userId/courses/:courseId", async (req, res) => {
     const userId = resolveUserId(req, res);
     if (!userId) return;
-    dao.unenrollUserFromCourse(userId, String(req.params.courseId));
-    res.sendStatus(200);
+    res.json(await dao.unenrollUserFromCourse(userId, String(req.params.courseId)));
   });
 
-  // People table (optional §5.4.9)
-  app.get("/api/courses/:courseId/users", (req, res) => {
-    res.json(dao.findUsersForCourse(String(req.params.courseId)));
+  // GET /api/courses/:courseId/users (people enrolled)
+  app.get("/api/courses/:courseId/users", async (req, res) => {
+    res.json(await dao.findUsersForCourse(String(req.params.courseId)));
   });
 }

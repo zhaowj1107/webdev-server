@@ -1,37 +1,35 @@
 import { v4 as uuidv4 } from "uuid";
-import type { Database } from "../Database/index.ts";
+import model from "./model.ts";
 
-export default function UsersDao(db: Database) {
-  const createUser = (user: any) => {
-    const newUser = { ...user, _id: uuidv4() };
-    db.users = [...db.users, newUser];
-    return newUser;
-  };
-  const findAllUsers = () => db.users;
-  const findUserById = (userId: string) =>
-    db.users.find((user) => user._id === userId);
-  const findUserByUsername = (username: string) =>
-    db.users.find((user) => user.username === username);
-  const findUserByCredentials = (username: string, password: string) =>
-    db.users.find(
-      (user) => user.username === username && user.password === password,
-    );
-  const updateUser = (userId: string, user: any) => {
-    db.users = db.users.map((u) =>
-      u._id === userId ? { ...u, ...user, _id: userId } : u,
-    );
-    return findUserById(userId);
-  };
-  const deleteUser = (userId: string) => {
-    db.users = db.users.filter((u) => u._id !== userId);
-  };
-  return {
-    createUser,
-    findAllUsers,
-    findUserById,
-    findUserByUsername,
-    findUserByCredentials,
-    updateUser,
-    deleteUser,
-  };
-}
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export const createUser = (user: any) => {
+  const { _id, ...rest } = user;
+  return model.create({ ...rest, _id: uuidv4() });
+};
+export const findAllUsers = () => model.find().sort({ lastName: 1, firstName: 1 });
+export const findUserById = (userId: string) => model.findById(userId);
+export const findUserByUsername = (username: string) =>
+  model.findOne({ username });
+export const findUserByCredentials = (username: string, password: string) =>
+  model.findOne({ username, password });
+export const findUsersByRole = (role: string) => model.find({ role } as any);
+export const findUsersByPartialName = (partialName: string) => {
+  const regex = new RegExp(escape(partialName), "i");
+  return model.find({ $or: [{ firstName: regex }, { lastName: regex }] });
+};
+export const findUsers = (filter: { role?: string; name?: string }) => {
+  const query: any = {};
+  if (filter.role) query.role = filter.role;
+  if (filter.name) {
+    const regex = new RegExp(escape(filter.name), "i");
+    query.$or = [{ firstName: regex }, { lastName: regex }];
+  }
+  return model.find(query).sort({ lastName: 1, firstName: 1 });
+};
+export const updateUser = (userId: string, user: any) => {
+  const { _id, ...updates } = user;
+  if (!updates.password) delete updates.password;
+  return model.updateOne({ _id: userId }, { $set: updates });
+};
+export const deleteUser = (userId: string) => model.deleteOne({ _id: userId });
