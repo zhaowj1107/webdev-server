@@ -1,4 +1,4 @@
-# webdev-server — Kambaz Node.js HTTP server (A5 – A6)
+# webdev-server — Kambaz Node.js HTTP server (A5 – A6 + Final Project)
 
 Weijian Zhao
 
@@ -90,3 +90,22 @@ Collections `courses`, `modules` (with embedded `lessons`, `course` foreign key)
 ## Deploying ch6 to Render
 
 Create a **new** Web Service (keep the A5 one) from branch `ch6`, same build/start commands, and add `DATABASE_CONNECTION_STRING` (Atlas) next to the A5 variables. Atlas Network Access must allow `0.0.0.0/0`.
+
+## Final project: Quizzes (branch `project`)
+
+Collections `quizzes` (settings + embedded `questions` with `choices` / `correctAnswer` / `blanks`) and `quizAttempts` (one document per submitted attempt per student, with graded answers and score). Grading happens on the server (`Kambaz/Quizzes/grading.ts`).
+
+| Method | URL | Notes |
+| --- | --- | --- |
+| GET | `/api/courses/:cid/quizzes` | faculty: all; students: published only, without answers, plus `attemptsUsed` / `lastScore` |
+| POST | `/api/courses/:cid/quizzes` | faculty: new unpublished quiz with defaults |
+| GET / PUT / DELETE | `/api/quizzes/:qid` | students get the quiz without answers; PUT recomputes points |
+| PUT | `/api/quizzes/:qid/publish` | `{ published }` |
+| POST | `/api/quizzes/:qid/copy` | `{ courseId }` copy to another course |
+| POST | `/api/quizzes/:qid/preview` | faculty: grade without storing |
+| GET | `/api/quizzes/:qid/attempts/current` | the student's attempts, last attempt, whether correct answers may be shown |
+| POST | `/api/quizzes/:qid/attempts` | submit; checks published, available dates, access code, attempt limit |
+
+Course, module, assignment, and quiz writes require a FACULTY / TA / ADMIN session (`Kambaz/auth.ts`). Signup accepts `role` STUDENT or FACULTY.
+
+Deploy as its own Render service from branch `project`; using a separate database name (e.g. `/kambaz-project` in the Atlas URI) keeps the A6 data untouched.

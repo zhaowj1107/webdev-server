@@ -24,7 +24,8 @@ export default function UserRoutes(app: Express) {
       res.status(400).json({ message: "Username already in use" });
       return;
     }
-    const currentUser = await dao.createUser({ role: "STUDENT", ...req.body });
+    const role = req.body.role === "FACULTY" ? "FACULTY" : "STUDENT";
+    const currentUser = await dao.createUser({ ...req.body, role });
     req.session["currentUser"] = currentUser.toJSON();
     res.json(currentUser);
   };

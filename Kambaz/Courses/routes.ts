@@ -3,6 +3,8 @@ import * as dao from "./dao.ts";
 import * as enrollmentsDao from "../Enrollments/dao.ts";
 import * as modulesDao from "../Modules/dao.ts";
 import * as assignmentsDao from "../Assignments/dao.ts";
+import * as quizzesDao from "../Quizzes/dao.ts";
+import { requireEditor } from "../auth.ts";
 
 export default function CourseRoutes(app: Express) {
   const findAllCourses = async (req: Request, res: Response) => {
@@ -59,6 +61,7 @@ export default function CourseRoutes(app: Express) {
     await enrollmentsDao.unenrollAllUsersFromCourse(courseId);
     await modulesDao.deleteModulesForCourse(courseId);
     await assignmentsDao.deleteAssignmentsForCourse(courseId);
+    await quizzesDao.deleteQuizzesForCourse(courseId);
     const status = await dao.deleteCourse(courseId);
     res.json(status);
   };
@@ -75,10 +78,10 @@ export default function CourseRoutes(app: Express) {
   };
 
   app.get("/api/courses", findAllCourses);
-  app.post("/api/courses", createCourse);
+  app.post("/api/courses", requireEditor, createCourse);
   app.get("/api/courses/:courseId", findCourseById);
-  app.put("/api/courses/:courseId", updateCourse);
-  app.delete("/api/courses/:courseId", deleteCourse);
+  app.put("/api/courses/:courseId", requireEditor, updateCourse);
+  app.delete("/api/courses/:courseId", requireEditor, deleteCourse);
   app.get("/api/users/:userId/courses", findCoursesForEnrolledUser);
-  app.post("/api/users/current/courses", createCourseForCurrentUser);
+  app.post("/api/users/current/courses", requireEditor, createCourseForCurrentUser);
 }

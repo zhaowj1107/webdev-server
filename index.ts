@@ -11,6 +11,7 @@ import CourseRoutes from "./Kambaz/Courses/routes.ts";
 import ModuleRoutes from "./Kambaz/Modules/routes.ts";
 import AssignmentRoutes from "./Kambaz/Assignments/routes.ts";
 import EnrollmentRoutes from "./Kambaz/Enrollments/routes.ts";
+import QuizRoutes from "./Kambaz/Quizzes/routes.ts";
 import { seedIfEmpty } from "./Kambaz/Database/seed.ts";
 
 // §6.2.2: the connection string comes from the environment (Atlas on Render)
@@ -71,6 +72,7 @@ CourseRoutes(app);
 ModuleRoutes(app);
 AssignmentRoutes(app);
 EnrollmentRoutes(app);
+QuizRoutes(app);
 
 const port = process.env.PORT || 4000;
 app.listen(port, () => {
