@@ -110,7 +110,8 @@ export default function QuizRoutes(app: Express) {
     res.json({ ...result, quiz, showCorrectAnswers: true, preview: true });
   });
 
-  // The current student's attempts: count, limit, and the last attempt
+  // The current student's attempt count, limit, and only the LAST attempt
+  // (students never see earlier attempts' answers or scores)
   app.get("/api/quizzes/:quizId/attempts/current", requireSignedIn, async (req, res) => {
     const quiz: any = await dao.findQuizById(String(req.params.quizId));
     if (!quiz) {
@@ -126,12 +127,6 @@ export default function QuizRoutes(app: Express) {
       maxAttempts: maxAttempts(quiz),
       availability: availability(quiz),
       lastAttempt: last,
-      history: attempts.map((a: any) => ({
-        attempt: a.attempt,
-        score: a.score,
-        totalPoints: a.totalPoints,
-        submittedAt: a.submittedAt,
-      })),
       showCorrectAnswers: show,
       quiz: show ? quiz : stripAnswers(quiz),
     });
